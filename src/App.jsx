@@ -131,6 +131,7 @@ function App() {
   const [headerSearch, setHeaderSearch] = useState('')
   const [dashboardTab, setDashboardTab] = useState('explore')
   const [orders, setOrders] = useState([])
+  const [fundQuantities, setFundQuantities] = useState({})
   const [stockWatchlist, setStockWatchlist] = useState([])
   const [selectedCollection, setSelectedCollection] = useState('high-return')
   const [investmentHorizon, setInvestmentHorizon] = useState('5+')
@@ -305,6 +306,27 @@ function App() {
 
   const handleTradeAction = (action, stockName) => {
     setToastMessage(`${action} order placed for ${stockName}`)
+  }
+
+  const placeFundOrder = (fund, type, quantity = 1) => {
+    const safeQty = Number.isFinite(quantity) ? Math.max(1, Math.floor(quantity)) : 1
+    const order = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      fund: fund.name,
+      category: fund.category,
+      type,
+      return3Y: fund.return3Y,
+      quantity: safeQty,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }
+    setOrders((previous) => [order, ...previous])
+    setToastMessage(`${type} order placed for ${fund.name} (Qty: ${safeQty})`)
+  }
+
+  const updateFundQuantity = (fundId, value) => {
+    const parsed = Number(value)
+    const normalized = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 1
+    setFundQuantities((previous) => ({ ...previous, [fundId]: normalized }))
   }
 
   const placeStockOrder = (stock, type) => {
@@ -728,6 +750,7 @@ function App() {
                   <span>Category</span>
                   <span>3Y Return</span>
                   <span>Risk</span>
+                  <span>Qty</span>
                   <span>Action</span>
                 </div>
                 {selectedCollectionFunds.map((fund) => (
@@ -737,13 +760,56 @@ function App() {
                     <span className="stock-up">+{fund.return3Y}%</span>
                     <span>{fund.risk}</span>
                     <span>
-                      <button type="button" className="buy-btn" onClick={() => handleTradeAction('Selected', fund.name)}>
-                        Select
-                      </button>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        className="qty-input"
+                        value={fundQuantities[fund.id] ?? 1}
+                        onChange={(event) => updateFundQuantity(fund.id, event.target.value)}
+                      />
+                    </span>
+                    <span>
+                      <div className="collection-action">
+                        <button type="button" className="buy-btn" onClick={() => placeFundOrder(fund, 'BUY', fundQuantities[fund.id] ?? 1)}>
+                          Buy
+                        </button>
+                        <button type="button" className="sell-btn" onClick={() => placeFundOrder(fund, 'SELL', fundQuantities[fund.id] ?? 1)}>
+                          Sell
+                        </button>
+                      </div>
                     </span>
                   </div>
                 ))}
               </div>
+            </section>
+
+            <section className="mf-block">
+              <h2>Orders</h2>
+              {orders.length === 0 ? (
+                <p className="muted">No orders yet. Use Buy/Sell in collection funds.</p>
+              ) : (
+                <div className="collection-results orders-results">
+                  <div className="collection-results-head">
+                    <span>Fund</span>
+                    <span>Type</span>
+                    <span>Category</span>
+                    <span>3Y Return</span>
+                    <span>Qty</span>
+                    <span>Time</span>
+                  </div>
+                  {orders.map((order) => (
+                    <div key={order.id} className="collection-results-row">
+                      <span>{order.fund || order.stock}</span>
+                      <span className={order.type === 'BUY' ? 'stock-up' : 'stock-down'}>{order.type}</span>
+                      <span>{order.category || '-'}</span>
+                      <span className="stock-up">{typeof order.return3Y === 'number' ? `+${order.return3Y}%` : '-'}</span>
+                      <span>{order.quantity}</span>
+                      <span>{order.time}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
 
